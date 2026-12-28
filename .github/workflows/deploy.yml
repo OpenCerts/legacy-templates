@@ -45,6 +45,9 @@ jobs:
     needs: test
     # prod only deploys from master; dev can deploy any branch
     if: inputs.environment == 'dev' || github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+      id-token: write # lets the job request a GitHub OIDC token to assume the AWS role
     env:
       S3_BUCKET_NAME: ${{ inputs.environment == 'prod' && secrets.S3_BUCKET_NAME || secrets.DEV_S3_BUCKET_NAME }}
       CLOUDFRONT_DISTRIBUTION_ID: ${{ inputs.environment == 'prod' && secrets.CLOUDFRONT_DISTRIBUTION_ID || secrets.DEV_CLOUDFRONT_DISTRIBUTION_ID }}
@@ -75,11 +78,11 @@ jobs:
     - name: Add CNAME file
       run: npm run cname
 
-    - name: Configure AWS credentials
+    - name: Configure AWS credentials (OIDC)
       uses: aws-actions/configure-aws-credentials@v4
       with:
-        aws-access-key-id: ${{ inputs.environment == 'prod' && secrets.AWS_ACCESS_KEY_ID || secrets.DEV_AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ inputs.environment == 'prod' && secrets.AWS_SECRET_ACCESS_KEY || secrets.DEV_AWS_SECRET_ACCESS_KEY }}
+        role-to-assume: ${{ inputs.environment == 'prod' && secrets.AWS_OPENCERTS_ROLE_ARN_PROD || secrets.AWS_OPENCERTS_ROLE_ARN_DEV }}
+        role-session-name: legacy-templates-${{ inputs.environment }}-${{ github.run_id }}
         aws-region: ${{ inputs.environment == 'prod' && secrets.AWS_REGION || secrets.DEV_AWS_REGION || secrets.AWS_REGION }}
 
     - name: Sync to S3 bucket
